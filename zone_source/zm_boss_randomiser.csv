@@ -1,0 +1,5 @@
+// Boss Randomiser — Script Include List
+// This CSV tells the mod which scripts to parse
+
+scriptparsetree,scripts/zm/_zm_boss_randomiser.gsc
+scriptparsetree,scripts/zm/_zm_boss_randomiser.csc

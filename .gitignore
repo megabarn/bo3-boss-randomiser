@@ -1,0 +1,17 @@
+# Compiled mod files
+*.ff
+*.xpak
+*.sabl
+*.sabs
+
+# BO3 build artifacts
+build/
+zone/english/*.ff
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Community asset packs (download separately — too large for git)
+scripts/_NSZ/
+sound/

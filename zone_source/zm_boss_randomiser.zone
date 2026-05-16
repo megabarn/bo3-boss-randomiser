@@ -1,0 +1,72 @@
+// ============================================================================
+// Boss Randomiser — Zone File
+// ============================================================================
+// This file tells the BO3 linker which assets to compile into the mod.
+// Add/remove lines as you install community boss packs.
+//
+// INSTRUCTIONS:
+// - Lines starting with // are comments (ignored by the compiler)
+// - Uncomment lines for community bosses AFTER installing their asset packs
+// ============================================================================
+
+// --- Core Randomiser Scripts ---
+scriptparsetree,scripts/zm/_zm_boss_randomiser.gsc
+scriptparsetree,scripts/zm/_zm_boss_randomiser.csc
+
+// ============================================================================
+// NATIVE BOSS ASSETS (already in base game + Chronicles — no download needed)
+// ============================================================================
+
+// Margwa (Shadows of Evil) — assets loaded by the map itself
+// Panzersoldat (Origins/DE) — assets loaded by the map itself
+
+// ============================================================================
+// COMMUNITY-PORTED BOSS ASSETS
+// Uncomment these sections AFTER downloading and installing the asset packs
+// ============================================================================
+
+// --- NSZ Brutus (Mob of the Dead) ---
+// Download: https://mega.nz/#!k0VUhRTC!H7szCc9_GjYOFIVqI5Wp1J8wXwRAhcGsJzOuliYf1W4
+// Instructions: https://forum.modme.co/wiki/threads/765.html
+//
+// scriptparsetree,scripts/_NSZ/nsz_brutus.gsc
+// scriptbundle,brutus_bundle
+// xmodel,brutus_helmet
+// xmodel,bo2_brutus_fb_death
+// xmodel,perk_clip
+// fx,_NSZ/Brutus/spawn_fx
+// fx,_NSZ/Brutus/chest_fx
+// fx,_NSZ/Brutus/helmet_smoke
+// fx,fire/fx_fire_ground_rubble_50x50
+
+// --- Avogadro (TranZit / Bus Depot) ---
+// Download: https://www.mediafire.com/file/wmc327kz4u4o401/Avogadro.rar/file
+// Instructions: https://forum.modme.co/wiki/threads/2402.html
+//
+// scriptparsetree,scripts/zm/zm_ai_avogadro.gsc
+
+// --- Panzer Soldat V1.5 — DE Variant (shippuden1592) ---
+// Download: https://www.mediafire.com/file/nrn3wl14c95yi5s/%5BBO1%5D_Panzer_Soldat_V1.5.rar/file
+// Also requires: shippuden_utility.gsc from https://www.mediafire.com/folder/cioz0guch9xqw/Util
+//
+// include,ai_zombie_mech
+
+// --- Napalm Zombie V1.1 (shippuden1592) ---
+// Download: https://www.ugx-mods.com/forum/models/125/napalm-zombie-v1-1/21101/
+//
+// (Zone entries are included in the asset pack's README)
+
+// --- Elemental Zombies (Mike's Assets) ---
+// Download: https://www.mediafire.com/file/vjlmfqqfjbuaes8/elemental_zombies.rar/file
+//
+// scriptparsetree,scripts/zm/_zm_elemental_zombies.gsc
+
+// --- Slasher — Rave in the Redwoods (shippuden1592) ---
+// Download: https://www.ugx-mods.com/forum/models/125/slasher-from-rave-in-the-redwoods/23775/
+//
+// (Zone entries are included in the asset pack's README)
+
+// --- Hazmat — COD Online (shippuden1592) ---
+// Download: https://www.ugx-mods.com/forum/models/125/hazmat-from-cod-online/23803/
+//
+// (Zone entries are included in the asset pack's README)
