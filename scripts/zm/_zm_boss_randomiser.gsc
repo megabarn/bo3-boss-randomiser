@@ -33,7 +33,34 @@
 // Minimum round before randomiser kicks in (let players settle in first)
 #define MIN_RANDOMISER_ROUND    1
 
-// Set to false to disable specific bosses from the pool
+// ============================================================================
+// CHAOS MODE — The fun stuff
+// ============================================================================
+// When enabled, dogs and parasites also get replaced with random bosses.
+// Imagine a dog round where every single dog is a Panzersoldat. Pure havoc.
+
+// Master switch for chaos mode
+#define CHAOS_MODE              true
+
+// Percentage chance each dog/parasite becomes a boss (1-100)
+// 100 = every single one becomes a boss (absolute carnage)
+// 50  = coin flip each time
+// 25  = 1 in 4 chance (still hectic)
+#define CHAOS_SPAWN_CHANCE      100
+
+// Maximum number of randomised bosses alive at the same time
+// Safety cap to prevent engine crashes — the engine can handle ~6-8 bosses
+// Set to 0 for no limit (at your own risk)
+#define MAX_ACTIVE_BOSSES       6
+
+// Also replace normal zombies? (true = absolute insanity)
+// Every zombie that spawns has CHAOS_SPAWN_CHANCE to become a boss
+#define CHAOS_ALL_ZOMBIES       false
+
+// ============================================================================
+// BOSS ENABLES
+// ============================================================================
+
 // Native bosses (included with base game + Chronicles)
 #define ENABLE_MARGWA           true
 #define ENABLE_PANZER           true
@@ -64,10 +91,17 @@ function __init__()
 
     // Track stats
     level.boss_randomiser_swaps = 0;
+    level.boss_randomiser_active_bosses = 0;
     level.boss_randomiser_enabled = true;
 
+    mode = "NORMAL";
+    if (CHAOS_MODE)
+        mode = "^1CHAOS";
+    if (CHAOS_ALL_ZOMBIES)
+        mode = "^1TOTAL CHAOS";
+
     if (DEBUG_MODE)
-        iprintlnbold("^2[BOSS RANDOMISER] ^7Loaded! " + level.boss_pool.size + " bosses in pool.");
+        iprintlnbold("^2[BOSS RANDOMISER] ^7Loaded! " + level.boss_pool.size + " bosses | Mode: " + mode);
 }
 
 // ============================================================================
@@ -187,11 +221,36 @@ function on_zombie_spawned()
     if (IsDefined(level.round_number) && level.round_number < MIN_RANDOMISER_ROUND)
         return;
 
-    // Check if this zombie is a boss type
-    if (!is_boss_zombie(self))
+    // Determine what kind of zombie this is
+    is_boss = is_boss_zombie(self);
+    is_chaosable = is_chaos_target(self);
+
+    // If it's not a boss AND not a chaos target, skip
+    if (!is_boss && !is_chaosable)
         return;
 
-    // We've got a boss! Time to randomise.
+    // For chaos targets (dogs/parasites/zombies), roll the dice
+    if (!is_boss && is_chaosable)
+    {
+        // Check if chaos mode is even enabled
+        if (!CHAOS_MODE)
+            return;
+
+        // Roll the percentage chance
+        roll = RandomInt(100);
+        if (roll >= CHAOS_SPAWN_CHANCE)
+            return;
+
+        // Check active boss cap
+        if (MAX_ACTIVE_BOSSES > 0 && level.boss_randomiser_active_bosses >= MAX_ACTIVE_BOSSES)
+        {
+            if (DEBUG_MODE)
+                iprintlnbold("^2[CHAOS] ^7Boss cap reached (" + level.boss_randomiser_active_bosses + "/" + MAX_ACTIVE_BOSSES + ")");
+            return;
+        }
+    }
+
+    // We've got a target! Time to randomise.
     original_archetype = "";
     if (IsDefined(self.archetype))
         original_archetype = self.archetype;
@@ -201,19 +260,36 @@ function on_zombie_spawned()
     original_pos = self.origin;
     original_angles = self.angles;
 
-    if (DEBUG_MODE)
-        iprintlnbold("^2[BOSS RANDOMISER] ^7Detected boss: ^1" + original_archetype);
+    spawn_type = "boss";
+    if (!is_boss)
+        spawn_type = "chaos";
 
-    // Need at least 2 bosses in pool to do a swap (original + at least 1 replacement)
-    if (level.boss_pool.size < 2)
+    if (DEBUG_MODE)
+    {
+        if (spawn_type == "chaos")
+            iprintlnbold("^2[CHAOS] ^7Replacing " + original_archetype + " with a boss!");
+        else
+            iprintlnbold("^2[BOSS RANDOMISER] ^7Detected boss: ^1" + original_archetype);
+    }
+
+    // Need at least 1 boss in pool
+    if (level.boss_pool.size < 1)
+        return;
+
+    // For actual boss swaps, need 2+ in pool (don't swap same for same)
+    // For chaos swaps, any boss will do
+    if (is_boss && level.boss_pool.size < 2)
     {
         if (DEBUG_MODE)
             iprintlnbold("^2[BOSS RANDOMISER] ^7Not enough bosses in pool to randomise.");
         return;
     }
 
-    // Pick a random replacement (excluding the original type)
-    replacement = get_random_boss(original_archetype);
+    // Pick a random replacement
+    if (is_boss)
+        replacement = get_random_boss(original_archetype);  // exclude original
+    else
+        replacement = get_random_boss(undefined);  // any boss is fine for chaos
 
     if (!IsDefined(replacement))
     {
@@ -222,7 +298,7 @@ function on_zombie_spawned()
         return;
     }
 
-    // Kill the original boss
+    // Kill the original
     if (IsAlive(self))
     {
         self DoDamage(self.health + 10000, self.origin, undefined, undefined, "none");
@@ -238,8 +314,15 @@ function on_zombie_spawned()
     // Call the boss-specific spawn function
     replacement [[replacement.spawn_func]](original_pos, original_angles);
 
+    // Track the active boss count (decrement on death)
+    level.boss_randomiser_active_bosses++;
+    thread track_boss_death();
+
     // Announce to all players
-    announce_boss_swap(original_archetype, replacement);
+    if (spawn_type == "chaos")
+        announce_chaos_swap(original_archetype, replacement);
+    else
+        announce_boss_swap(original_archetype, replacement);
 
     // Track stats
     level.boss_randomiser_swaps++;
@@ -283,6 +366,53 @@ function is_boss_zombie(zombie)
         return true;
 
     return false;
+}
+
+// Check if this is a valid chaos mode target (dog, parasite, or regular zombie)
+function is_chaos_target(zombie)
+{
+    if (!IsDefined(zombie))
+        return false;
+
+    // Already identified as a boss — not a chaos target
+    if (is_boss_zombie(zombie))
+        return false;
+
+    animname = "";
+    if (IsDefined(zombie.animname))
+        animname = ToLower(zombie.animname);
+
+    archetype = "";
+    if (IsDefined(zombie.archetype))
+        archetype = ToLower(zombie.archetype);
+
+    // Dogs — always eligible in chaos mode
+    if (animname == "zombie_dog" || archetype == "zombie_dog")
+        return true;
+
+    // Parasites (Zetsubou, Revelations) — always eligible in chaos mode
+    if (animname == "parasite" || archetype == "parasite")
+        return true;
+
+    // Regular zombies — only if CHAOS_ALL_ZOMBIES is on
+    if (CHAOS_ALL_ZOMBIES)
+    {
+        if (animname == "zombie" || archetype == "zombie")
+            return true;
+    }
+
+    return false;
+}
+
+// Track when a spawned boss dies, so we can decrement the active counter
+function track_boss_death()
+{
+    // Wait for any boss entity to die
+    // This runs as a thread per spawned boss
+    level waittill("boss_randomiser_boss_died");
+    level.boss_randomiser_active_bosses--;
+    if (level.boss_randomiser_active_bosses < 0)
+        level.boss_randomiser_active_bosses = 0;
 }
 
 // ============================================================================
@@ -492,8 +622,54 @@ function announce_boss_swap(original, replacement)
     for (i = 0; i < players.size; i++)
     {
         player = players[i];
-        player thread show_boss_announcement(original, replacement);
+        player thread show_boss_announcement("BOSS RANDOMISED!", replacement);
     }
+}
+
+function announce_chaos_swap(original, replacement)
+{
+    // Shorter, punchier announcement for chaos spawns
+    // Don't spam full announcements when 24 dogs are all becoming bosses
+    players = GetPlayers();
+
+    for (i = 0; i < players.size; i++)
+    {
+        player = players[i];
+        player thread show_chaos_announcement(replacement);
+    }
+}
+
+function show_chaos_announcement(replacement)
+{
+    self endon("disconnect");
+    self endon("death");
+
+    // Quick flash — just the boss name, no big banner
+    // Prevents HUD spam during chaos dog rounds
+    name_hud = NewClientHudElem(self);
+    name_hud.foreground = true;
+    name_hud.fontscale = 1.2;
+    name_hud.sort = 1;
+    name_hud.hidewheninmenu = true;
+    name_hud.alignx = "center";
+    name_hud.aligny = "middle";
+    name_hud.horzalign = "center";
+    name_hud.vertalign = "middle";
+    name_hud.x = 0;
+    name_hud.y = -30;
+    name_hud.alpha = 0;
+    name_hud.color = (1, 0.4, 0.1); // Orange
+    name_hud SetText(replacement.display_name + " ^7UNLEASHED!");
+    name_hud FadeOverTime(0.2);
+    name_hud.alpha = 1;
+
+    wait 1.5;
+
+    name_hud FadeOverTime(0.5);
+    name_hud.alpha = 0;
+
+    wait 0.6;
+    name_hud Destroy();
 }
 
 function show_boss_announcement(original, replacement)
